@@ -88,6 +88,16 @@ class App(tk.Tk):
                              font=("Consolas", 11), text="nothing yet")
         self.dets.pack(anchor="w", padx=14, pady=(0, 12))
 
+        thr = card("CONFIDENCE THRESHOLD")
+        self.threshold = tk.DoubleVar(value=0.40)
+        self.thr_label = tk.Label(thr, bg=PANEL, fg=TEXT, font=("Consolas", 11),
+                                  text="threshold : 0.40  (recommended)")
+        self.thr_label.pack(anchor="w", padx=14)
+        tk.Scale(thr, from_=0.10, to=0.90, resolution=0.05, orient="horizontal",
+                 variable=self.threshold, command=self.on_threshold,
+                 bg=PANEL, fg=TEXT, troughcolor=CARD, highlightthickness=0,
+                 activebackground=TEAL, showvalue=False, length=300).pack(padx=14, pady=(2, 12))
+
         log = card("EVENT LOG → MASTER AGENT")
         self.log = tk.Text(log, bg="#060b16", fg=TEAL, height=12, width=38,
                            font=("Consolas", 9), relief="flat", wrap="word")
@@ -134,8 +144,13 @@ class App(tk.Tk):
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (10, 10, 20), 2)
         return frame
 
+    def on_threshold(self, _value=None):
+        value = self.threshold.get()
+        note = "  (recommended)" if abs(value - 0.40) < 0.01 else ""
+        self.thr_label.config(text=f"threshold : {value:.2f}{note}")
+
     def detect(self, frame):
-        result = agent.model.predict(frame, imgsz=960, conf=0.25, verbose=False)[0]
+        result = agent.model.predict(frame, imgsz=960, conf=self.threshold.get(), verbose=False)[0]
         return [{"class": result.names[int(b.cls)], "confidence": float(b.conf),
                  "bbox": [float(v) for v in b.xyxy[0]]} for b in result.boxes]
 
@@ -203,6 +218,8 @@ class App(tk.Tk):
             if frame_no % int(fps) != 0:
                 continue  # one frame per second, like the backend
             self.frames += 1
+            import fire_smoke_subagent as sub
+            sub.CONF_THRESHOLD = self.threshold.get()
             event = agent.process_frame(frame)
             dets = self.detect(frame)
             shown = self.draw(frame.copy(), dets)
